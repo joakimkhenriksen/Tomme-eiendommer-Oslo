@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tomme eiendommer i Oslo</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Source Sans 3', sans-serif;
+    background: #f0f0f0;
+  }
+
+  #map {
+    width: 100%;
+    height: 100vh;
+  }
+
+  /* Header bar */
+  .map-header {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    z-index: 1000;
+    background: rgba(26, 26, 46, 0.92);
+    backdrop-filter: blur(8px);
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+  }
+
+  .map-header h1 {
+    color: #fff;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  .map-header .subtitle {
+    color: rgba(255,255,255,0.6);
+    font-size: 13px;
+    font-weight: 400;
+    margin-left: 12px;
+  }
+
+  .header-stats {
+    display: flex;
+    gap: 20px;
+  }
+
+  .stat-item {
+    color: rgba(255,255,255,0.85);
+    font-size: 13px;
+  }
+
+  .stat-item strong {
+    color: #fff;
+    font-weight: 700;
+    font-size: 16px;
+    margin-right: 4px;
+  }
+
+  /* Legend */
+  .legend-container {
+    position: absolute;
+    bottom: 24px;
+    left: 24px;
+    z-index: 1000;
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(8px);
+    border-radius: 10px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+    padding: 16px 20px;
+    max-width: 280px;
+    font-size: 13px;
+    color: #2D3436;
+    transition: all 0.3s ease;
+  }
+
+  .legend-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    user-select: none;
+    margin-bottom: 0;
+  }
+
+  .legend-toggle h3 {
+    font-size: 14px;
+    font-weight: 700;
+    color: #1A1A2E;
+  }
+
+  .legend-toggle .arrow {
+    transition: transform 0.3s ease;
+    font-size: 12px;
+    color: #636E72;
+  }
+
+  .legend-toggle .arrow.open { transform: rotate(180deg); }
+
+  .legend-content {
+    overflow: hidden;
+    transition: max-height 0.4s ease, margin-top 0.3s ease;
+    max-height: 0;
+    margin-top: 0;
+  }
+
+  .legend-content.open {
+    max-height: 500px;
+    margin-top: 14px;
+  }
+
+  .legend-section {
+    margin-bottom: 14px;
+  }
+
+  .legend-section:last-child { margin-bottom: 0; }
+
+  .legend-section-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #636E72;
+    margin-bottom: 8px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #eee;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 3px 0;
+    cursor: pointer;
+    opacity: 1;
+    transition: opacity 0.2s;
+  }
+
+  .legend-item:hover { opacity: 0.7; }
+
+  .legend-item.dimmed { opacity: 0.3; }
+
+  .legend-icon {
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .legend-label {
+    font-size: 13px;
+    line-height: 1.3;
+  }
+
+  .legend-color-bar {
+    display: flex;
+    gap: 0;
+    border-radius: 4px;
+    overflow: hidden;
+    height: 14px;
+    margin-bottom: 6px;
+  }
+
+  .legend-color-bar div {
+    flex: 1;
+    height: 100%;
+  }
+
+  .legend-color-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: #636E72;
+  }
+
+  /* Info panel for properties without coordinates */
+  .info-panel {
+    position: absolute;
+    top: 60px;
+    right: 16px;
+    z-index: 1000;
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(8px);
+    border-radius: 10px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+    padding: 14px 18px;
+    max-width: 300px;
+    font-size: 12px;
+    color: #2D3436;
+    cursor: pointer;
+  }
+
+  .info-panel h4 {
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 4px;
+    color: #1A1A2E;
+  }
+
+  .info-panel .info-note {
+    color: #636E72;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .info-panel .expand-list {
+    display: none;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid #eee;
+  }
+
+  .info-panel.expanded .expand-list { display: block; }
+
+  .info-panel .expand-list .missing-item {
+    padding: 6px 0;
+    border-bottom: 1px solid #f5f5f5;
+    line-height: 1.4;
+  }
+
+  .info-panel .expand-list .missing-item:last-child { border-bottom: none; }
+
+  .info-panel .missing-addr { font-weight: 600; }
+  .info-panel .missing-meta { color: #636E72; font-size: 11px; }
+
+  /* Popup styling */
+  .leaflet-popup-content-wrapper {
+    border-radius: 10px !important;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.15) !important;
+    padding: 0 !important;
+  }
+
+  .leaflet-popup-content {
+    margin: 0 !important;
+    min-width: 220px;
+  }
+
+  .popup-inner {
+    padding: 16px 18px;
+  }
+
+  .popup-addr {
+    font-size: 16px;
+    font-weight: 700;
+    color: #1A1A2E;
+    margin-bottom: 10px;
+    line-height: 1.3;
+  }
+
+  .popup-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 5px 0;
+    border-bottom: 1px solid #f0f0f0;
+    font-size: 13px;
+  }
+
+  .popup-row:last-child { border-bottom: none; }
+
+  .popup-key {
+    color: #636E72;
+    font-weight: 400;
+  }
+
+  .popup-val {
+    color: #2D3436;
+    font-weight: 600;
+    text-align: right;
+    max-width: 150px;
+  }
+
+  .popup-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #fff;
+  }
+
+  /* Responsive */
+  @media (max-width: 600px) {
+    .map-header { padding: 10px 14px; flex-direction: column; gap: 4px; }
+    .map-header h1 { font-size: 15px; }
+    .header-stats { gap: 12px; }
+    .legend-container { bottom: 12px; left: 12px; max-width: 240px; padding: 12px 14px; }
+    .info-panel { right: 12px; max-width: 260px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="map-header">
+  <div style="display:flex;align-items:baseline;">
+    <h1>Tomme eiendommer i Oslo</h1>
+    <span class="subtitle">Kartlegging per desember 2025</span>
+  </div>
+  <div class="header-stats">
+    <div class="stat-item"><strong id="totalCount">0</strong> eiendommer</div>
+    <div class="stat-item"><strong id="mappedCount">0</strong> kartfestet</div>
+  </div>
+</div>
+
+<div id="map"></div>
+
+<div class="legend-container">
+  <div class="legend-toggle" onclick="toggleLegend()">
+    <h3>Tegnforklaring</h3>
+    <span class="arrow open">&#9660;</span>
+  </div>
+  <div class="legend-content open" id="legendContent">
+    <div class="legend-section">
+      <div class="legend-section-title">Forvalter</div>
+      <div id="forvalterLegend"></div>
+    </div>
+    <div class="legend-section">
+      <div class="legend-section-title">Tid ledig</div>
+      <div class="legend-color-bar">
+        <div style="background:#2ECC71;"></div>
+        <div style="background:#F1C40F;"></div>
+        <div style="background:#E67E22;"></div>
+        <div style="background:#C0392B;"></div>
+      </div>
+      <div class="legend-color-labels">
+        <span>&lt; 1 år</span>
+        <span>1–3 år</span>
+        <span>3–5 år</span>
+        <span>&gt; 5 år</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="info-panel" id="infoPanel" onclick="toggleInfoPanel()">
+  <h4>Eiendommer uten koordinater</h4>
+  <div class="info-note"><span id="missingCount">0</span> eiendommer mangler plassering. Klikk for å se liste.</div>
+  <div class="expand-list" id="missingList"></div>
+</div>
+
+<script>
+// ── Data ──
+const geojsonData = {"type":"FeatureCollection","features":[
+{"type":"Feature","properties":{"Adresse":"Bergensgata 52","Forvalter":"Boligbygg","Anbefalt tiltak":"Salg","Varighet":"Over 5 år","Ledig siden":"12.09.2017"},"geometry":{"type":"Point","coordinates":[10.759649276733398,59.945181257333175]}},
+{"type":"Feature","properties":{"Adresse":"Kierschows gate 9","Forvalter":"Boligbygg","Anbefalt tiltak":"Under avklaring","Varighet":"1-3 år","Ledig siden":"19.01.2023"},"geometry":{"type":"Point","coordinates":[10.7494164,59.9371002]}},
+{"type":"Feature","properties":{"Adresse":"Maurtuveien 11","Forvalter":"Boligbygg","Anbefalt tiltak":"Riving","Varighet":"3-5 år","Ledig siden":"13.12.2022"},"geometry":{"type":"Point","coordinates":[10.8495399,59.8286986]}},
+{"type":"Feature","properties":{"Adresse":"Hytte nær Stensrudåsveien 110","Forvalter":"Boligbygg","Anbefalt tiltak":"Riving","Varighet":"Over 5 år","Ledig siden":"06.09.2011"},"geometry":{"type":"Point","coordinates":[10.8658195,59.8192459]}},
+{"type":"Feature","properties":{"Adresse":"Stordamveien 3","Forvalter":"Boligbygg","Anbefalt tiltak":"Under avklaring","Varighet":"Over 5 år","Ledig siden":"01.11.2019"},"geometry":{"type":"Point","coordinates":[10.8384747,59.9101563]}},
+{"type":"Feature","properties":{"Adresse":"Tittutveien 11","Forvalter":"Boligbygg","Anbefalt tiltak":"Riving","Varighet":"1-3 år","Ledig siden":"15.01.2024"},"geometry":{"type":"Point","coordinates":[10.843754,59.9266628]}},
+{"type":"Feature","properties":{"Adresse":"Trondheimsveien 484","Forvalter":"Boligbygg","Anbefalt tiltak":"Salg","Varighet":"1-3 år","Ledig siden":"19.01.2023"},"geometry":{"type":"Point","coordinates":[10.8917967,59.9602567]}},
+{"type":"Feature","properties":{"Adresse":"Årvollveien 9","Forvalter":"Boligbygg","Anbefalt tiltak":"Rehabilitering","Varighet":"Over 5 år","Ledig siden":"12.09.2017"},"geometry":{"type":"Point","coordinates":[10.8087771,59.9437335]}},
+{"type":"Feature","properties":{"Adresse":"Brannfjellhyttene","Forvalter":"Bymiljøetaten","Anbefalt tiltak":"Beholdes for utleie","Varighet":"3-5 år","Ledig siden":"Siste fraflyttet oktober 2022"},"geometry":{"type":"Point","coordinates":[10.7871243,59.8899656]}},
+{"type":"Feature","properties":{"Adresse":"Håøya, Frogn kommune","Forvalter":"Bymiljøetaten","Anbefalt tiltak":"Riving","Varighet":"Over 5 år","Ledig siden":"2020"},"geometry":null},
+{"type":"Feature","properties":{"Adresse":"Ingierstrand- veien 30","Forvalter":"Bymiljøetaten","Anbefalt tiltak":"Rehabilitering","Varighet":"3-5 år","Ledig siden":"2021"},"geometry":null},
+{"type":"Feature","properties":{"Adresse":"Larsbu i Lillomarka","Forvalter":"Bymiljøetaten","Anbefalt tiltak":"Utleie","Varighet":"Over 5 år","Ledig siden":"31.12.2014"},"geometry":null},
+{"type":"Feature","properties":{"Adresse":"Lindøysund, badehus","Forvalter":"Bymiljøetaten","Anbefalt tiltak":"Rehabilitering","Varighet":"Over 5 år","Ledig siden":"17.07.1905"},"geometry":{"type":"Point","coordinates":[10.7250607,59.8940729]}},
+{"type":"Feature","properties":{"Adresse":"Enga Ellingsrud","Forvalter":"Bymiljøetaten","Anbefalt tiltak":"Rehabilitering","Varighet":"Over 5 år","Ledig siden":"31.12.2008"},"geometry":{"type":"Point","coordinates":[10.9177443,59.9220306]}},
+{"type":"Feature","properties":{"Adresse":"Sandermosveien 11","Forvalter":"Bymiljøetaten","Anbefalt tiltak":"Salg","Varighet":"3-5 år","Ledig siden":"Vinter 2022"},"geometry":{"type":"Point","coordinates":[10.7921106,60.0185297]}},
+{"type":"Feature","properties":{"Adresse":"Kafé Utsikten","Forvalter":"Bymiljøetaten","Anbefalt tiltak":"Under avklaring","Varighet":"Over 5 år","Ledig siden":"31.12.2008"},"geometry":{"type":"Point","coordinates":[10.7609461,59.8944516]}},
+{"type":"Feature","properties":{"Adresse":"4 krutthus på Hovedøya","Forvalter":"Eiendoms- og byfornyelsesetaten","Anbefalt tiltak":"Rehabilitering","Varighet":"Over 5 år","Ledig siden":"Ledig siden før 2005"},"geometry":{"type":"Point","coordinates":[10.7281315,59.8974652]}},
+{"type":"Feature","properties":{"Adresse":"Enebakkveien 609","Forvalter":"Eiendoms- og byfornyelsesetaten","Anbefalt tiltak":"Salg","Varighet":"Under 1 år","Ledig siden":"31.03.2025"},"geometry":null},
+{"type":"Feature","properties":{"Adresse":"Ingierstrand restaurant","Forvalter":"Eiendoms- og byfornyelsesetaten","Anbefalt tiltak":"Utleie","Varighet":"Under 1 år","Ledig siden":"12.06.2025"},"geometry":null},
+{"type":"Feature","properties":{"Adresse":"Holmenkollen leir","Forvalter":"Eiendoms- og byfornyelsesetaten","Anbefalt tiltak":"Under avklaring","Varighet":"Over 5 år","Ledig siden":"01.10.2007"},"geometry":{"type":"Point","coordinates":[10.663815,59.9640963]}},
+{"type":"Feature","properties":{"Adresse":"Langliveien 262/264","Forvalter":"Eiendoms- og byfornyelsesetaten","Anbefalt tiltak":"Salg","Varighet":"Over 5 år","Ledig siden":"30.06.2018"},"geometry":{"type":"Point","coordinates":[10.596732,60.0369894]}},
+{"type":"Feature","properties":{"Adresse":"Romsås senter 7B","Forvalter":"Eiendoms- og byfornyelsesetaten","Anbefalt tiltak":"Salg","Varighet":"3-5 år","Ledig siden":"3. kvartal 2022"},"geometry":{"type":"Point","coordinates":[10.8929896,59.9620676]}},
+{"type":"Feature","properties":{"Adresse":"Sognsveien 82","Forvalter":"Eiendoms- og byfornyelsesetaten","Anbefalt tiltak":"Reguleres","Varighet":"Over 5 år","Ledig siden":"Siden før 2005"},"geometry":{"type":"Point","coordinates":[10.7267352,59.9522132]}},
+{"type":"Feature","properties":{"Adresse":"Store Li gård","Forvalter":"Eiendoms- og byfornyelsesetaten","Anbefalt tiltak":"Under avklaring","Varighet":"Under 1 år","Ledig siden":"05.02.2025"},"geometry":{"type":"Point","coordinates":[10.8469288,59.8369441]}},
+{"type":"Feature","properties":{"Adresse":"Hukodden strandrestaurant","Forvalter":"Eiendoms- og byfornyelsesetaten","Anbefalt tiltak":"Rehabilitering","Varighet":"Over 5 år","Ledig siden":"31.12.2018"},"geometry":{"type":"Point","coordinates":[10.6744414,59.8950827]}},
+{"type":"Feature","properties":{"Adresse":"Verkensveien 13 Dikemark","Forvalter":"Eiendoms- og byfornyelsesetaten","Anbefalt tiltak":"Salg","Varighet":"Over 5 år","Ledig siden":"30.06.2020"},"geometry":null},
+{"type":"Feature","properties":{"Adresse":"Verkensveien 14 Dikemark","Forvalter":"Eiendoms- og byfornyelsesetaten","Anbefalt tiltak":"Salg","Varighet":"Over 5 år","Ledig siden":"30.06.2020"},"geometry":null},
+{"type":"Feature","properties":{"Adresse":"Bispegata 16","Forvalter":"Kulturetaten","Anbefalt tiltak":"Utredning utenfor OLB","Varighet":"Over 5 år","Ledig siden":"31.12.2016"},"geometry":{"type":"Point","coordinates":[10.7635161,59.9043186]}},
+{"type":"Feature","properties":{"Adresse":"Enebakkveien 395","Forvalter":"Kulturetaten","Anbefalt tiltak":"Salg","Varighet":"Under 1 år","Ledig siden":"01.06.2025"},"geometry":{"type":"Point","coordinates":[10.8415869,59.8355555]}},
+{"type":"Feature","properties":{"Adresse":"Etterstadgata 6","Forvalter":"Kulturetaten","Anbefalt tiltak":"Salg","Varighet":"Over 5 år","Ledig siden":"01.01.2013"},"geometry":{"type":"Point","coordinates":[10.7917156,59.9093182]}},
+{"type":"Feature","properties":{"Adresse":"Odvar Solbergs vei 83","Forvalter":"Kulturetaten","Anbefalt tiltak":"Salg","Varighet":"Under 1 år","Ledig siden":"01.07.2025"},"geometry":{"type":"Point","coordinates":[10.8996045,59.9661713]}},
+{"type":"Feature","properties":{"Adresse":"Abildsøveien 47","Forvalter":"Oslobygg","Anbefalt tiltak":"Riving","Varighet":"Over 5 år","Ledig siden":"01.06.2011"},"geometry":{"type":"Point","coordinates":[10.8199554,59.8812409]}},
+{"type":"Feature","properties":{"Adresse":"Vaktmesterbolig Tonsenhagen skole","Forvalter":"Oslobygg","Anbefalt tiltak":"Riving","Varighet":"Over 5 år","Ledig siden":"01.05.2017"},"geometry":{"type":"Point","coordinates":[10.8293635,59.9463429]}},
+{"type":"Feature","properties":{"Adresse":"Anton Schjøtsgate 13 c","Forvalter":"Oslobygg","Anbefalt tiltak":"Riving/salg","Varighet":"Over 5 år","Ledig siden":"01.08.2015"},"geometry":{"type":"Point","coordinates":[10.73742,59.9310111]}},
+{"type":"Feature","properties":{"Adresse":"Bjerkelundgata 3","Forvalter":"Oslobygg","Anbefalt tiltak":"Salg","Varighet":"3-5 år","Ledig siden":"01.07.2022"},"geometry":{"type":"Point","coordinates":[10.7603268,59.9251686]}},
+{"type":"Feature","properties":{"Adresse":"Bryn brannstasjon","Forvalter":"Oslobygg","Anbefalt tiltak":"Utredning utenfor OLB","Varighet":"Over 5 år","Ledig siden":"01.04.2019"},"geometry":{"type":"Point","coordinates":[10.8138332,59.9120336]}},
+{"type":"Feature","properties":{"Adresse":"Bølerlia 73C Nøklevann Barnehage","Forvalter":"Oslobygg","Anbefalt tiltak":"Riving","Varighet":"Over 5 år","Ledig siden":"01.08.2020"},"geometry":{"type":"Point","coordinates":[10.8461509,59.8777307]}},
+{"type":"Feature","properties":{"Adresse":"Dr. Dedichensvei 28 B","Forvalter":"Oslobygg","Anbefalt tiltak":"Under avklaring","Varighet":"Over 5 år","Ledig siden":"15.07.2008"},"geometry":{"type":"Point","coordinates":[10.8649363,59.9224307]}},
+{"type":"Feature","properties":{"Adresse":"Eikelundveien 21","Forvalter":"Oslobygg","Anbefalt tiltak":"Riving","Varighet":"3-5 år","Ledig siden":"01.09.2021"},"geometry":{"type":"Point","coordinates":[10.8009258,59.9428432]}},
+{"type":"Feature","properties":{"Adresse":"Enebakkveien 262 Rektorbolig","Forvalter":"Oslobygg","Anbefalt tiltak":"Utleie","Varighet":"Over 5 år","Ledig siden":"2008"},"geometry":{"type":"Point","coordinates":[10.8252789,59.8808888]}},
+{"type":"Feature","properties":{"Adresse":"Etterstadgata 5","Forvalter":"Oslobygg","Anbefalt tiltak":"Under avklaring","Varighet":"Under 1 år","Ledig siden":"01.12.2025"},"geometry":{"type":"Point","coordinates":[10.7911176,59.9094303]}},
+{"type":"Feature","properties":{"Adresse":"Fagertunveien 8f","Forvalter":"Oslobygg","Anbefalt tiltak":"Utleie","Varighet":"Under 1 år","Ledig siden":"10.10.2025"},"geometry":{"type":"Point","coordinates":[10.6619704,59.9237621]}},
+{"type":"Feature","properties":{"Adresse":"Geitmyrsveien 20 St. Hanshaugen Barnehage","Forvalter":"Oslobygg","Anbefalt tiltak":"Utleie","Varighet":"Over 5 år","Ledig siden":"01.09.2020"},"geometry":{"type":"Point","coordinates":[10.7421455,59.9269896]}},
+{"type":"Feature","properties":{"Adresse":"Grønlihytta","Forvalter":"Oslobygg","Anbefalt tiltak":"Beholdes for utleie","Varighet":"Over 5 år","Ledig siden":"2020"},"geometry":{"type":"Point","coordinates":[10.8956713,59.9233936]}},
+{"type":"Feature","properties":{"Adresse":"Rektorbolig Tøyen skole","Forvalter":"Oslobygg","Anbefalt tiltak":"Salg","Varighet":"Over 5 år","Ledig siden":"01.11.2014"},"geometry":{"type":"Point","coordinates":[10.7737211,59.9146953]}},
+{"type":"Feature","properties":{"Adresse":"Hallagerbakken 16 Skovbakken barnepark","Forvalter":"Oslobygg","Anbefalt tiltak":"Under avklaring","Varighet":"3-5 år","Ledig siden":"2022"},"geometry":{"type":"Point","coordinates":[10.7954568,59.8388977]}},
+{"type":"Feature","properties":{"Adresse":"Henrik Sørensen vei 34","Forvalter":"Oslobygg","Anbefalt tiltak":"Under avklaring","Varighet":"Under 1 år","Ledig siden":"01.07.2025"},"geometry":{"type":"Point","coordinates":[10.9216466,59.9374717]}},
+{"type":"Feature","properties":{"Adresse":"Lille Tøyen Gamle Sykehjem","Forvalter":"Oslobygg","Anbefalt tiltak":"Salg","Varighet":"Over 5 år","Ledig siden":"2010"},"geometry":{"type":"Point","coordinates":[10.7817467,59.9187412]}},
+{"type":"Feature","properties":{"Adresse":"Hovseterveien 20 Steinerskolen","Forvalter":"Oslobygg","Anbefalt tiltak":"Riving","Varighet":"Over 5 år","Ledig siden":"2016"},"geometry":{"type":"Point","coordinates":[10.6530249,59.9486697]}},
+{"type":"Feature","properties":{"Adresse":"Kingos gate 12- 14 Ilahjemmet","Forvalter":"Oslobygg","Anbefalt tiltak":"Utredning utenfor OLB","Varighet":"1-3 år","Ledig siden":"01.09.2024"},"geometry":{"type":"Point","coordinates":[10.7503393,59.9297509]}},
+{"type":"Feature","properties":{"Adresse":"Kjelsåsveien 49c","Forvalter":"Oslobygg","Anbefalt tiltak":"Salg","Varighet":"Over 5 år","Ledig siden":"2008"},"geometry":{"type":"Point","coordinates":[10.79382,59.9494645]}},
+{"type":"Feature","properties":{"Adresse":"Kløverveien 5","Forvalter":"Oslobygg","Anbefalt tiltak":"Rehabilitering","Varighet":"3-5 år","Ledig siden":"01.01.2021"},"geometry":{"type":"Point","coordinates":[10.7479045,59.9498784]}},
+{"type":"Feature","properties":{"Adresse":"Lindebergåsen 42e","Forvalter":"Oslobygg","Anbefalt tiltak":"Under avklaring","Varighet":"3-5 år","Ledig siden":"01.08.2022"},"geometry":{"type":"Point","coordinates":[10.8853235,59.9298948]}},
+{"type":"Feature","properties":{"Adresse":"Lyder Sagens gate 18B","Forvalter":"Oslobygg","Anbefalt tiltak":"Under avklaring","Varighet":"1-3 år","Ledig siden":"01.10.2024"},"geometry":{"type":"Point","coordinates":[10.7275853,59.9309421]}},
+{"type":"Feature","properties":{"Adresse":"Lyder Sagens gate 20, Stensløkka ressurssenter","Forvalter":"Oslobygg","Anbefalt tiltak":"Under avklaring","Varighet":"1-3 år","Ledig siden":"01.10.2024"},"geometry":{"type":"Point","coordinates":[10.7282889,59.930876]}},
+{"type":"Feature","properties":{"Adresse":"Madserud Allè Barnepark","Forvalter":"Oslobygg","Anbefalt tiltak":"Rehabilitering","Varighet":"3-5 år","Ledig siden":"01.09.2021"},"geometry":{"type":"Point","coordinates":[10.6968733,59.9245295]}},
+{"type":"Feature","properties":{"Adresse":"Malmøykalven 3 bygg","Forvalter":"Oslobygg","Anbefalt tiltak":"Utleie","Varighet":"Over 5 år","Ledig siden":"01.10.2011"},"geometry":{"type":"Point","coordinates":[10.7466257,59.8657406]}},
+{"type":"Feature","properties":{"Adresse":"Maurtua gård","Forvalter":"Oslobygg","Anbefalt tiltak":"Salg","Varighet":"3-5 år","Ledig siden":"2022"},"geometry":{"type":"Point","coordinates":[10.8517985,59.8209544]}},
+{"type":"Feature","properties":{"Adresse":"Nordåsveien 422","Forvalter":"Oslobygg","Anbefalt tiltak":"Beholde","Varighet":"Under 1 år","Ledig siden":"2025"},"geometry":{"type":"Point","coordinates":[10.7856512,59.8260059]}},
+{"type":"Feature","properties":{"Adresse":"Odvar Solbergs vei 224","Forvalter":"Oslobygg","Anbefalt tiltak":"Riving","Varighet":"1-3 år","Ledig siden":"01.06.2023"},"geometry":{"type":"Point","coordinates":[10.9027958,59.9714533]}},
+{"type":"Feature","properties":{"Adresse":"Ormsundveien 12","Forvalter":"Oslobygg","Anbefalt tiltak":"Salg","Varighet":"Over 5 år","Ledig siden":"12.11.2008"},"geometry":{"type":"Point","coordinates":[10.7684599,59.8806799]}},
+{"type":"Feature","properties":{"Adresse":"Oskar Braatens gate 6","Forvalter":"Oslobygg","Anbefalt tiltak":"Under avklaring","Varighet":"1-3 år","Ledig siden":"01.04.2024"},"geometry":{"type":"Point","coordinates":[10.7615552,59.9330241]}},
+{"type":"Feature","properties":{"Adresse":"Osterhaugsgata 20","Forvalter":"Oslobygg","Anbefalt tiltak":"Salg","Varighet":"Over 5 år","Ledig siden":"01.01.2015"},"geometry":{"type":"Point","coordinates":[10.7520211,59.9176675]}},
+{"type":"Feature","properties":{"Adresse":"Prost Hallingsvei 10","Forvalter":"Oslobygg","Anbefalt tiltak":"Utredning utenfor OLB","Varighet":"3-5 år","Ledig siden":"01.08.2021"},"geometry":{"type":"Point","coordinates":[10.8162838,59.9144432]}},
+{"type":"Feature","properties":{"Adresse":"Riflegata 13","Forvalter":"Oslobygg","Anbefalt tiltak":"Få godkjenning for utleie","Varighet":"3-5 år","Ledig siden":"2022"},"geometry":{"type":"Point","coordinates":[10.7646335,59.9412268]}},
+{"type":"Feature","properties":{"Adresse":"Schæffers gate 6 A","Forvalter":"Oslobygg","Anbefalt tiltak":"Under avklaring","Varighet":"Under 1 år","Ledig siden":"2025"},"geometry":{"type":"Point","coordinates":[10.7625298,59.9217657]}},
+{"type":"Feature","properties":{"Adresse":"Silurveien 4-6","Forvalter":"Oslobygg","Anbefalt tiltak":"Under avklaring","Varighet":"1-3 år","Ledig siden":"01.05.2023"},"geometry":{"type":"Point","coordinates":[10.6550239,59.9285066]}},
+{"type":"Feature","properties":{"Adresse":"Smedgata 30 - Villa Enerhaugen","Forvalter":"Oslobygg","Anbefalt tiltak":"Utredning utenfor OLB","Varighet":"1-3 år","Ledig siden":"30.04.2024"},"geometry":{"type":"Point","coordinates":[10.7697559,59.9133171]}},
+{"type":"Feature","properties":{"Adresse":"Tidligere Sogn vgs.","Forvalter":"Oslobygg","Anbefalt tiltak":"Utredning utenfor OLB","Varighet":"Over 5 år","Ledig siden":"01.01.2014"},"geometry":{"type":"Point","coordinates":[10.7277331,59.9501058]}},
+{"type":"Feature","properties":{"Adresse":"Solhauggata 2A (bruksrett)","Forvalter":"Oslobygg","Anbefalt tiltak":"Utleie","Varighet":"Under 1 år","Ledig siden":"01.05.2025"},"geometry":{"type":"Point","coordinates":[10.7723481,59.9238121]}},
+{"type":"Feature","properties":{"Adresse":"Solhauggata 2C (bruksrett)","Forvalter":"Oslobygg","Anbefalt tiltak":"Salg","Varighet":"Over 5 år","Ledig siden":"01.04.2014"},"geometry":{"type":"Point","coordinates":[10.7725443,59.9237589]}},
+{"type":"Feature","properties":{"Adresse":"Stamhusveien 79 Vaktmesterbolig","Forvalter":"Oslobygg","Anbefalt tiltak":"Rehabilitering","Varighet":"Over 5 år","Ledig siden":"01.07.2019"},"geometry":{"type":"Point","coordinates":[10.7860228,59.8948419]}},
+{"type":"Feature","properties":{"Adresse":"Storgata 40 - Legevakten","Forvalter":"Oslobygg","Anbefalt tiltak":"Utredning utenfor OLB","Varighet":"1-3 år","Ledig siden":"01.01.2024"},"geometry":{"type":"Point","coordinates":[10.7587566,59.9166418]}},
+{"type":"Feature","properties":{"Adresse":"Storåsveien 35","Forvalter":"Oslobygg","Anbefalt tiltak":"Under avklaring","Varighet":"Under 1 år","Ledig siden":"2025"},"geometry":{"type":"Point","coordinates":[10.7975516,59.8427745]}},
+{"type":"Feature","properties":{"Adresse":"Stovnerbakken 187","Forvalter":"Oslobygg","Anbefalt tiltak":"Utredning utenfor OLB","Varighet":"3-5 år","Ledig siden":"01.03.2022"},"geometry":{"type":"Point","coordinates":[10.9411494,59.9532682]}},
+{"type":"Feature","properties":{"Adresse":"Tidligere Seterbråten gård","Forvalter":"Oslobygg","Anbefalt tiltak":"Salg","Varighet":"3-5 år","Ledig siden":"2022"},"geometry":{"type":"Point","coordinates":[10.8305043,59.8270685]}},
+{"type":"Feature","properties":{"Adresse":"Seksjon i Traktorveien 7","Forvalter":"Oslobygg","Anbefalt tiltak":"Under avklaring","Varighet":"1-3 år","Ledig siden":"01.11.2024"},"geometry":{"type":"Point","coordinates":[10.8116459,59.8986049]}},
+{"type":"Feature","properties":{"Adresse":"Traverveien 10 Tonsenhagen barnehage","Forvalter":"Oslobygg","Anbefalt tiltak":"Utredning utenfor OLB","Varighet":"Over 5 år","Ledig siden":"01.09.2020"},"geometry":{"type":"Point","coordinates":[10.8061668,59.9429097]}},
+{"type":"Feature","properties":{"Adresse":"Ullevålsveien 68- 72, Veterinærhøyskolen","Forvalter":"Oslobygg","Anbefalt tiltak":"Utredning utenfor OLB","Varighet":"3-5 år","Ledig siden":"01.12.2021"},"geometry":{"type":"Point","coordinates":[10.7374588,59.9326249]}},
+{"type":"Feature","properties":{"Adresse":"Vestlisvingen 88 - kontorer","Forvalter":"Oslobygg","Anbefalt tiltak":"Salg","Varighet":"1-3 år","Ledig siden":"01.04.2023"},"geometry":{"type":"Point","coordinates":[10.9258724,59.9689472]}},
+{"type":"Feature","properties":{"Adresse":"Waldemar Thranes gate 70","Forvalter":"Oslobygg","Anbefalt tiltak":"Salg","Varighet":"1-3 år","Ledig siden":"01.01.2024"},"geometry":{"type":"Point","coordinates":[10.7490287,59.9282838]}}
+]};
+
+// ── Config ──
+const forvalterConfig = {
+  'Oslobygg':                          { shape: 'circle',   color: '#3498DB', label: 'Oslobygg' },
+  'Eiendoms- og byfornyelsesetaten':   { shape: 'square',   color: '#E67E22', label: 'Eiendoms- og byfornyelsesetaten' },
+  'Boligbygg':                         { shape: 'triangle', color: '#27AE60', label: 'Boligbygg' },
+  'Bymiljøetaten':                     { shape: 'diamond',  color: '#8E44AD', label: 'Bymiljøetaten' },
+  'Kulturetaten':                      { shape: 'star',     color: '#C0392B', label: 'Kulturetaten' }
+};
+
+const varighetColors = {
+  'Under 1 år': '#2ECC71',
+  '1-3 år':     '#F1C40F',
+  '3-5 år':     '#E67E22',
+  'Over 5 år':  '#C0392B'
+};
+
+// ── SVG icon generation ──
+function createSvgIcon(shape, fillColor, borderColor, size) {
+  const s = size || 28;
+  const half = s / 2;
+  let path;
+
+  switch(shape) {
+    case 'circle':
+      path = `<circle cx="${half}" cy="${half}" r="${half-3}" fill="${fillColor}" stroke="${borderColor}" stroke-width="2"/>`;
+      break;
+    case 'square':
+      path = `<rect x="3" y="3" width="${s-6}" height="${s-6}" fill="${fillColor}" stroke="${borderColor}" stroke-width="2"/>`;
+      break;
+    case 'triangle':
+      path = `<polygon points="${half},3 ${s-3},${s-3} 3,${s-3}" fill="${fillColor}" stroke="${borderColor}" stroke-width="2"/>`;
+      break;
+    case 'diamond':
+      path = `<polygon points="${half},2 ${s-2},${half} ${half},${s-2} 2,${half}" fill="${fillColor}" stroke="${borderColor}" stroke-width="2"/>`;
+      break;
+    case 'star':
+      const cx = half, cy = half, outerR = half - 2, innerR = (half - 2) * 0.45;
+      let points = [];
+      for (let i = 0; i < 5; i++) {
+        const outerAngle = (i * 72 - 90) * Math.PI / 180;
+        const innerAngle = ((i * 72) + 36 - 90) * Math.PI / 180;
+        points.push(`${cx + outerR * Math.cos(outerAngle)},${cy + outerR * Math.sin(outerAngle)}`);
+        points.push(`${cx + innerR * Math.cos(innerAngle)},${cy + innerR * Math.sin(innerAngle)}`);
+      }
+      path = `<polygon points="${points.join(' ')}" fill="${fillColor}" stroke="${borderColor}" stroke-width="1.5"/>`;
+      break;
+  }
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 ${s} ${s}">${path}</svg>`;
+}
+
+function createLeafletIcon(shape, fillColor, borderColor) {
+  const svg = createSvgIcon(shape, fillColor, borderColor, 28);
+  const encoded = encodeURIComponent(svg);
+  return L.icon({
+    iconUrl: 'data:image/svg+xml,' + encoded,
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
+    popupAnchor: [0, -14]
+  });
+}
+
+// ── Map ──
+const map = L.map('map', {
+  zoomControl: true,
+  maxBounds: [[59.75, 10.4], [60.15, 11.1]],
+  maxBoundsViscosity: 0.8
+}).setView([59.92, 10.78], 11);
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>',
+  subdomains: 'abcd',
+  maxZoom: 18
+}).addTo(map);
+
+// ── Add markers ──
+const allMarkers = [];
+const missingFeatures = [];
+
+geojsonData.features.forEach(f => {
+  const p = f.properties;
+  if (!f.geometry) {
+    missingFeatures.push(p);
+    return;
+  }
+
+  const fc = forvalterConfig[p.Forvalter] || { shape: 'circle', color: '#999' };
+  const vc = varighetColors[p.Varighet] || '#999';
+  const icon = createLeafletIcon(fc.shape, vc, '#fff');
+
+  const badgeColor = vc;
+  const popup = `
+    <div class="popup-inner">
+      <div class="popup-addr">${p.Adresse}</div>
+      <div class="popup-row"><span class="popup-key">Forvalter</span><span class="popup-val">${p.Forvalter}</span></div>
+      <div class="popup-row"><span class="popup-key">Ledig siden</span><span class="popup-val">${p['Ledig siden']}</span></div>
+      <div class="popup-row"><span class="popup-key">Varighet</span><span class="popup-val"><span class="popup-badge" style="background:${badgeColor}">${p.Varighet}</span></span></div>
+      <div class="popup-row"><span class="popup-key">Anbefalt tiltak</span><span class="popup-val">${p['Anbefalt tiltak']}</span></div>
+    </div>`;
+
+  const coords = [f.geometry.coordinates[1], f.geometry.coordinates[0]];
+  const marker = L.marker(coords, { icon }).bindPopup(popup);
+  marker.featureProps = p;
+  allMarkers.push(marker);
+  marker.addTo(map);
+});
+
+// ── Stats ──
+document.getElementById('totalCount').textContent = geojsonData.features.length;
+document.getElementById('mappedCount').textContent = allMarkers.length;
+document.getElementById('missingCount').textContent = missingFeatures.length;
+
+// ── Missing features panel ──
+if (missingFeatures.length === 0) {
+  document.getElementById('infoPanel').style.display = 'none';
+} else {
+  const listEl = document.getElementById('missingList');
+  missingFeatures.forEach(p => {
+    const vc = varighetColors[p.Varighet] || '#999';
+    listEl.innerHTML += `
+      <div class="missing-item">
+        <div class="missing-addr">${p.Adresse}</div>
+        <div class="missing-meta">${p.Forvalter} · ${p.Varighet} · ${p['Anbefalt tiltak']}</div>
+      </div>`;
+  });
+}
+
+// ── Legend: Forvalter icons ──
+const forvalterLegendEl = document.getElementById('forvalterLegend');
+Object.entries(forvalterConfig).forEach(([key, cfg]) => {
+  const svgSmall = createSvgIcon(cfg.shape, cfg.color, '#fff', 22);
+  const item = document.createElement('div');
+  item.className = 'legend-item';
+  item.setAttribute('data-forvalter', key);
+  item.innerHTML = `<div class="legend-icon">${svgSmall}</div><span class="legend-label">${cfg.label}</span>`;
+  item.addEventListener('click', () => toggleForvalterFilter(key));
+  forvalterLegendEl.appendChild(item);
+});
+
+// ── Legend toggle ──
+function toggleLegend() {
+  const content = document.getElementById('legendContent');
+  const arrow = document.querySelector('.legend-toggle .arrow');
+  content.classList.toggle('open');
+  arrow.classList.toggle('open');
+}
+
+// ── Info panel toggle ──
+function toggleInfoPanel() {
+  document.getElementById('infoPanel').classList.toggle('expanded');
+}
+
+// ── Filter by forvalter ──
+const activeForvalter = new Set(Object.keys(forvalterConfig));
+
+function toggleForvalterFilter(forvalter) {
+  if (activeForvalter.has(forvalter)) {
+    activeForvalter.delete(forvalter);
+  } else {
+    activeForvalter.add(forvalter);
+  }
+
+  allMarkers.forEach(m => {
+    if (activeForvalter.has(m.featureProps.Forvalter)) {
+      if (!map.hasLayer(m)) map.addLayer(m);
+    } else {
+      if (map.hasLayer(m)) map.removeLayer(m);
+    }
+  });
+
+  document.querySelectorAll('.legend-item[data-forvalter]').forEach(el => {
+    el.classList.toggle('dimmed', !activeForvalter.has(el.getAttribute('data-forvalter')));
+  });
+}
+</script>
+</body>
+</html>
